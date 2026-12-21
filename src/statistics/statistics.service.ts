@@ -12,7 +12,10 @@ import {
   AccessoryStatsDto,
   DailyStatRowDto,
   StatisticsSummaryDto,
+  TopPhoneRowDto,
+  TopPhonesDto,
 } from './dto/statistics.dto';
+import { normalizePhoneModel } from './phone-model.util';
 
 /** Coerce a pg numeric/bigint (returned as string) to number. */
 function num(value: unknown): number {
@@ -370,6 +373,92 @@ export class StatisticsService {
         remainingCostAmount: num(stock.remaining_cost_amount),
       },
     };
+  }
+
+  /**
+   * Best-selling phone models in the range. Phone names are free text, so lines
+   * are grouped in JS by {@link normalizePhoneModel} ("Iphone11 128" and
+   * "iPhone 11 64gb" both count as "iPhone 11"). Units fully returned don't count.
+   */
+  async topPhones(
+    shopId: string,
+    query: QueryStatisticsDto,
+  ): Promise<TopPhonesDto> {
+    const range = this.resolveRange(query);
+    const rows: {
+      name: string;
+      unit_price: string;
+      cost_price: string;
+      net: string;
+    }[] = await this.dataSource.query(
+      `
+      SELECT p.name, si.unit_price, si.cost_price,
+             (si.quantity - si.returned_quantity) AS net
+      FROM sale_items si
+      JOIN sales s ON s.id = si.sale_id
+      JOIN phones p ON p.id = si.phone_id
+      WHERE si.shop_id = $1
+        AND si.item_type = 'PHONE'
+        AND s.sold_at >= $2 AND s.sold_at < $3
+        AND si.quantity - si.returned_quantity > 0
+      `,
+      [shopId, range.fromUtc, range.toExclusiveUtc],
+    );
+
+    const groups = new Map<
+      string,
+      TopPhoneRowDto & { labels: Map<string, number> }
+    >();
+    for (const row of rows) {
+      const net = num(row.net);
+      const price = num(row.unit_price);
+      const cost = num(row.cost_price);
+      const { key, label } = normalizePhoneModel(row.name);
+      let g = groups.get(key);
+      if (!g) {
+        g = {
+          key,
+          name: label,
+          soldCount: 0,
+          totalAmount: 0,
+          avgPrice: 0,
+          minPrice: price,
+          maxPrice: price,
+          profit: 0,
+          variants: [],
+          labels: new Map(),
+        };
+        groups.set(key, g);
+      }
+      g.soldCount += net;
+      g.totalAmount += price * net;
+      g.profit += (price - cost) * net;
+      g.minPrice = Math.min(g.minPrice, price);
+      g.maxPrice = Math.max(g.maxPrice, price);
+      g.labels.set(label, (g.labels.get(label) ?? 0) + net);
+      const typed = row.name.trim().replace(/\s+/g, ' ');
+      if (!g.variants.includes(typed)) g.variants.push(typed);
+    }
+
+    const items = [...groups.values()]
+      .map(({ labels, ...g }) => ({
+        ...g,
+        // Spellings in one group differ only by brand words ("A54" vs
+        // "Samsung A54"), so the longest label is the most complete one.
+        name: [...labels.keys()].sort((a, b) => b.length - a.length)[0],
+        totalAmount: this.round2(g.totalAmount),
+        profit: this.round2(g.profit),
+        avgPrice: this.round2(g.totalAmount / g.soldCount),
+        variants: g.variants.slice(0, 10),
+      }))
+      .sort(
+        (a, b) =>
+          b.soldCount - a.soldCount ||
+          b.totalAmount - a.totalAmount ||
+          a.name.localeCompare(b.name),
+      );
+
+    return { range: { from: range.from, to: range.to }, items };
   }
 
   async daily(

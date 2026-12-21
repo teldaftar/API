@@ -2492,6 +2492,54 @@
         ]
       }
     },
+    "/statistics/top-phones": {
+      "get": {
+        "operationId": "StatisticsController_topPhones",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive start date (shop-local)",
+            "schema": {
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive end date (shop-local)",
+            "schema": {
+              "example": "2026-08-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopPhonesDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Best-selling phone models in the range (names normalized: \"Iphone11 128\" = \"iPhone 11\")",
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
     "/statistics/export": {
       "get": {
         "operationId": "StatisticsController_export",
@@ -4861,6 +4909,76 @@
           "profit",
           "expenses",
           "debtCollected"
+        ]
+      },
+      "TopPhoneRowDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Normalized grouping key",
+            "example": "iphone 11"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name of the model",
+            "example": "iPhone 11"
+          },
+          "soldCount": {
+            "type": "number",
+            "description": "Units sold net of returns"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "avgPrice": {
+            "type": "number"
+          },
+          "minPrice": {
+            "type": "number"
+          },
+          "maxPrice": {
+            "type": "number"
+          },
+          "profit": {
+            "type": "number"
+          },
+          "variants": {
+            "description": "Distinct names as typed by sellers that were merged into this model",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "soldCount",
+          "totalAmount",
+          "avgPrice",
+          "minPrice",
+          "maxPrice",
+          "profit",
+          "variants"
+        ]
+      },
+      "TopPhonesDto": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/StatRangeDto"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopPhoneRowDto"
+            }
+          }
+        },
+        "required": [
+          "range",
+          "items"
         ]
       }
     }

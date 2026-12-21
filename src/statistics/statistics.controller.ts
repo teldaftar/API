@@ -19,7 +19,11 @@ import { CurrentShop } from '../common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ExportStatisticsDto } from './dto/export-statistics.dto';
 import { QueryStatisticsDto } from './dto/query-statistics.dto';
-import { DailyStatRowDto, StatisticsSummaryDto } from './dto/statistics.dto';
+import {
+  DailyStatRowDto,
+  StatisticsSummaryDto,
+  TopPhonesDto,
+} from './dto/statistics.dto';
 import { StatisticsExportService } from './statistics-export.service';
 import { StatisticsService } from './statistics.service';
 
@@ -54,6 +58,19 @@ export class StatisticsController {
     @Query() query: QueryStatisticsDto,
   ): Promise<DailyStatRowDto[]> {
     return this.service.daily(shopId, query);
+  }
+
+  @Get('top-phones')
+  @ApiOperation({
+    summary:
+      'Best-selling phone models in the range (names normalized: "Iphone11 128" = "iPhone 11")',
+  })
+  @ApiOkResponse({ type: TopPhonesDto })
+  topPhones(
+    @CurrentShop() shopId: string,
+    @Query() query: QueryStatisticsDto,
+  ): Promise<TopPhonesDto> {
+    return this.service.topPhones(shopId, query);
   }
 
   @Get('export')

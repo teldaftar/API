@@ -86,3 +86,30 @@ export class DailyStatRowDto {
   @ApiProperty() expenses: number;
   @ApiProperty() debtCollected: number;
 }
+
+export class TopPhoneRowDto {
+  @ApiProperty({ description: 'Normalized grouping key', example: 'iphone 11' })
+  key: string;
+  @ApiProperty({
+    description: 'Display name of the model',
+    example: 'iPhone 11',
+  })
+  name: string;
+  @ApiProperty({ description: 'Units sold net of returns' }) soldCount: number;
+  @ApiProperty() totalAmount: number;
+  @ApiProperty() avgPrice: number;
+  @ApiProperty() minPrice: number;
+  @ApiProperty() maxPrice: number;
+  @ApiProperty() profit: number;
+  @ApiProperty({
+    type: [String],
+    description:
+      'Distinct names as typed by sellers that were merged into this model',
+  })
+  variants: string[];
+}
+
+export class TopPhonesDto {
+  @ApiProperty({ type: StatRangeDto }) range: StatRangeDto;
+  @ApiProperty({ type: [TopPhoneRowDto] }) items: TopPhoneRowDto[];
+}
